@@ -423,6 +423,7 @@
         let personalWeekData = { current: [], previous: [] };
         let personalWeekLabels = { current: 'Minggu Ini (Senin–hari ini)', previous: 'Minggu Lalu (Senin–Minggu)' };
         let activePersonalWeek = 'current';
+        let sessionStartTime = null;
 
         // ==========================================
         // NAVIGASI HALAMAN DEPAN DAN PILIHAN MODE
@@ -469,6 +470,7 @@
         });
 
         function startSquatSession(mode) {
+            sessionStartTime = new Date();
             sessionMode = mode;
             squatCount = 0;
             stage = null;
@@ -1294,6 +1296,9 @@
             }
 
             const repsToSave = squatCount;
+            
+            const endTime = new Date();
+            const startTime = sessionStartTime || endTime;
 
             saveButton.innerText = "Menyimpan...";
             saveButton.disabled = true;
@@ -1309,7 +1314,9 @@
                     },
                     body: JSON.stringify({
                         nama: currentUserName,
-                        reps: repsToSave
+                        reps: repsToSave,
+                        startTime: startTime.toISOString(),
+                        endTime: endTime.toISOString()
                     })
                 });
 
