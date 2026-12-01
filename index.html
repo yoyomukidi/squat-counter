@@ -35,6 +35,11 @@
     </style>
 <style>
     /* Tampilan tombol leaderboard responsif */
+    /* Tab yang diberi class hidden harus benar-benar disembunyikan. */
+    #leaderboard-section .leaderboard-tabs.hidden {
+        display: none !important;
+    }
+
     #leaderboard-section .leaderboard-tabs {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -223,7 +228,7 @@
                     <h4 class="text-sm font-bold text-white">🏆 Leaderboard</h4>
                 </div>
 
-                <div class="leaderboard-tabs mb-3">
+                <div id="leaderboard-current-tabs" class="leaderboard-tabs mb-3">
 
     <button id="leaderboard-week-btn"
         class="rounded-lg font-semibold border transition-colors">
@@ -237,20 +242,25 @@
 
     <button id="leaderboard-month-btn"
         class="rounded-lg font-semibold border transition-colors">
-        Bulan Ini
+        Total Squat Bulan Ini
     </button>
 
     <button id="leaderboard-consistency-btn"
         class="rounded-lg font-semibold border transition-colors">
-        Konsisten
+        Konsistensi Bulan Ini
     </button>
 
     <button id="leaderboard-points-btn"
         class="rounded-lg font-semibold border transition-colors">
-        Total Poin
+        Total Poin Bulan Ini
     </button>
 
 </div>
+                <div id="leaderboard-last-month-tabs" class="leaderboard-tabs mb-3 hidden">
+                    <button id="leaderboard-last-month-total-btn" class="rounded-lg font-semibold border transition-colors">Total Squat Bulan Lalu</button>
+                    <button id="leaderboard-last-month-consistency-btn" class="rounded-lg font-semibold border transition-colors">Konsistensi Bulan Lalu</button>
+                    <button id="leaderboard-last-month-points-btn" class="rounded-lg font-semibold border transition-colors">Total Poin Bulan Lalu</button>
+                </div>
 
                 <p id="leaderboard-period" class="text-xs text-slate-400 mb-2">Peringkat bulan ini</p>
                 <div class="bg-slate-900 border border-slate-700 rounded-xl overflow-hidden">
@@ -283,7 +293,11 @@
             <div class="flex flex-col gap-2">
                 <button id="show-leaderboard-btn"
                     class="w-full bg-blue-700 hover:bg-blue-600 py-3 px-3 rounded-xl text-sm font-semibold">
-                    🏆 Leaderboard
+                    🏆 Leaderboard Bulan Ini
+                </button>
+                <button id="show-last-month-leaderboard-btn"
+                    class="w-full bg-indigo-700 hover:bg-indigo-600 py-3 px-3 rounded-xl text-sm font-semibold">
+                    🏆 Leaderboard Bulan Lalu
                 </button>
                 <button id="start-challenge-btn"
                     class="w-full bg-emerald-600 hover:bg-emerald-700 py-3 px-3 rounded-xl text-sm font-semibold">
@@ -326,6 +340,19 @@
             <div class="absolute top-3 right-3 z-20 bg-slate-800/90 px-4 py-2 rounded-lg text-center">
                 <p class="text-xs text-slate-300 font-semibold">REPS</p>
                 <p id="counter" class="text-5xl font-black text-emerald-400">0</p>
+            </div>
+
+            <!-- DURASI DAN RATA-RATA REP REALTIME DI DALAM AREA KAMERA -->
+            <div class="absolute bottom-3 left-3 right-3 z-20 grid grid-cols-2 gap-2">
+                <div class="bg-slate-800/90 rounded-xl px-2 py-3 text-center shadow-lg">
+                    <p class="text-sm sm:text-base text-slate-300 font-bold">DURASI</p>
+                    <p id="live-duration" class="text-2xl sm:text-3xl font-black text-white tabular-nums">00:00:00</p>
+                </div>
+                <div class="bg-slate-800/90 rounded-xl px-2 py-3 text-center shadow-lg">
+                    <p class="text-sm sm:text-base text-slate-300 font-bold">RATA-RATA / REP</p>
+                    <p id="live-average" class="text-2xl sm:text-3xl font-black text-yellow-300 tabular-nums">--</p>
+                    <p class="text-xs text-slate-300">detik/repetisi</p>
+                </div>
             </div>
 
         </div>
@@ -383,6 +410,11 @@
         const leaderboardMonthBtn = document.getElementById('leaderboard-month-btn');
         const leaderboardConsistencyBtn = document.getElementById('leaderboard-consistency-btn');
         const leaderboardPointsBtn = document.getElementById('leaderboard-points-btn');
+        const leaderboardCurrentTabs = document.getElementById('leaderboard-current-tabs');
+        const leaderboardLastMonthTabs = document.getElementById('leaderboard-last-month-tabs');
+        const leaderboardLastMonthTotalBtn = document.getElementById('leaderboard-last-month-total-btn');
+        const leaderboardLastMonthConsistencyBtn = document.getElementById('leaderboard-last-month-consistency-btn');
+        const leaderboardLastMonthPointsBtn = document.getElementById('leaderboard-last-month-points-btn');
         const leaderboardColumnLabel = document.getElementById('leaderboard-column-label');
         const leaderboardConsistencyDaysHeading = document.getElementById('leaderboard-consistency-days-heading');
         const leaderboardConsistencyTotalHeading = document.getElementById('leaderboard-consistency-total-heading');
@@ -390,6 +422,7 @@
 
         const closeModalBtn = document.getElementById('close-modal-btn');
         const showLeaderboardBtn = document.getElementById('show-leaderboard-btn');
+        const showLastMonthLeaderboardBtn = document.getElementById('show-last-month-leaderboard-btn');
         const startChallengeBtn = document.getElementById('start-challenge-btn');
         const activeUserDisplay = document.getElementById('active-user-display');
         const changeUserBtn = document.getElementById('change-user-btn');
@@ -401,6 +434,8 @@
         const counterElement = document.getElementById('counter');
         const statusElement = document.getElementById('pose-status');
         const saveButton = document.getElementById('save-btn');
+        const liveDurationElement = document.getElementById('live-duration');
+        const liveAverageElement = document.getElementById('live-average');
 
         let squatCount = 0;
         let stage = null;
@@ -411,19 +446,60 @@
         let cameraLoopActive = false;
         let cameraStream = null;
         let poseInstance = null;
-        let leaderboardData = { week: [], lastWeek: [], month: [], consistency: [], points: [] };
+        let leaderboardData = { week: [], lastWeek: [], month: [], lastMonth: [], consistency: [], points: [], lastMonthConsistency: [], lastMonthPoints: [] };
         let leaderboardLabels = {
             week: 'Peringkat Minggu Ini',
             lastWeek: 'Peringkat Minggu Lalu',
             month: 'Peringkat bulan ini',
+            lastMonth: 'Peringkat bulan lalu',
             consistency: 'Paling Konsisten Bulan Ini',
-            points: 'Akumulasi Poin Bulan Ini'
+            points: 'Akumulasi Poin Bulan Ini',
+            lastMonthConsistency: 'Konsistensi Bulan Lalu',
+            lastMonthPoints: 'Total Poin Bulan Lalu'
         };
         let activeLeaderboardPeriod = 'week';
         let personalWeekData = { current: [], previous: [] };
         let personalWeekLabels = { current: 'Minggu Ini (Senin–hari ini)', previous: 'Minggu Lalu (Senin–Minggu)' };
         let activePersonalWeek = 'current';
         let sessionStartTime = null;
+        let liveMetricsInterval = null;
+
+        function formatElapsedTime(totalSeconds) {
+            const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+            const hours = Math.floor(safeSeconds / 3600);
+            const minutes = Math.floor((safeSeconds % 3600) / 60);
+            const seconds = safeSeconds % 60;
+            return [hours, minutes, seconds]
+                .map(value => String(value).padStart(2, '0'))
+                .join(':');
+        }
+
+        function updateLiveMetrics() {
+            if (!sessionStartTime || !(sessionStartTime instanceof Date) || isNaN(sessionStartTime.getTime())) {
+                liveDurationElement.innerText = '00:00:00';
+                liveAverageElement.innerText = '--';
+                return;
+            }
+
+            const elapsedSeconds = Math.max(0, (Date.now() - sessionStartTime.getTime()) / 1000);
+            liveDurationElement.innerText = formatElapsedTime(elapsedSeconds);
+            liveAverageElement.innerText = squatCount > 0
+                ? (elapsedSeconds / squatCount).toFixed(2)
+                : '--';
+        }
+
+        function startLiveMetrics() {
+            if (liveMetricsInterval) clearInterval(liveMetricsInterval);
+            updateLiveMetrics();
+            liveMetricsInterval = setInterval(updateLiveMetrics, 250);
+        }
+
+        function stopLiveMetrics() {
+            if (liveMetricsInterval) {
+                clearInterval(liveMetricsInterval);
+                liveMetricsInterval = null;
+            }
+        }
 
         // ==========================================
         // NAVIGASI HALAMAN DEPAN DAN PILIHAN MODE
@@ -470,11 +546,16 @@
         });
 
         function startSquatSession(mode) {
-            sessionStartTime = new Date();
+            // Waktu mulai belum dicatat saat halaman squat dibuka.
+            // Akan diisi tepat ketika repetisi pertama berhasil dihitung.
+            sessionStartTime = null;
             sessionMode = mode;
             squatCount = 0;
             stage = null;
             counterElement.innerText = '0';
+            liveDurationElement.innerText = '00:00:00';
+            liveAverageElement.innerText = '--';
+            startLiveMetrics();
             statusElement.innerText = 'Memuat AI...';
             statusElement.className = 'text-xs font-bold text-yellow-400';
 
@@ -569,6 +650,9 @@
             leaderboardData.month = Array.isArray(data.leaderboardMonth)
                 ? data.leaderboardMonth
                 : (data.leaderboard || []);
+            leaderboardData.lastMonth = Array.isArray(data.leaderboardLastMonth)
+                ? data.leaderboardLastMonth
+                : []; 
             leaderboardData.week = Array.isArray(data.leaderboardWeek)
                 ? data.leaderboardWeek
                 : [];
@@ -578,18 +662,24 @@
             leaderboardData.consistency = Array.isArray(data.leaderboardConsistency)
                 ? data.leaderboardConsistency
                 : [];
-            leaderboardData.points = Array.isArray(data.leaderboardMonthlyPoints)
-                ? data.leaderboardMonthlyPoints
-                : [];
+            leaderboardData.points = Array.isArray(data.leaderboardMonthlyPoints) ? data.leaderboardMonthlyPoints : [];
+            leaderboardData.lastMonthConsistency = Array.isArray(data.leaderboardLastMonthConsistency) ? data.leaderboardLastMonthConsistency : [];
+            leaderboardData.lastMonthPoints = Array.isArray(data.leaderboardLastMonthPoints) ? data.leaderboardLastMonthPoints : [];
             leaderboardLabels.month = data.leaderboardMonthLabel || 'Peringkat bulan ini';
+            leaderboardLabels.lastMonth = data.leaderboardLastMonthLabel || 'Total Squat Bulan Lalu';
+            leaderboardLastMonthTotalBtn.innerText = leaderboardLabels.lastMonth;
+            leaderboardLastMonthConsistencyBtn.innerText = data.leaderboardLastMonthConsistencyLabel || 'Konsistensi Bulan Lalu';
+            leaderboardLastMonthPointsBtn.innerText = data.leaderboardLastMonthPointsLabel || 'Total Poin Bulan Lalu';
             leaderboardLabels.week = data.leaderboardWeekLabel || 'Peringkat Minggu Ini (Senin–hari ini)';
             leaderboardLabels.lastWeek = data.leaderboardLastWeekLabel || 'Peringkat Minggu Lalu (Senin–Minggu)';
             leaderboardLabels.consistency = data.leaderboardConsistencyLabel || 'Paling Konsisten Bulan Ini';
             leaderboardLabels.points = data.leaderboardMonthlyPointsLabel || 'Akumulasi Poin Bulan Ini';
+            leaderboardLabels.lastMonthConsistency = data.leaderboardLastMonthConsistencyLabel || 'Konsistensi Bulan Lalu';
+            leaderboardLabels.lastMonthPoints = data.leaderboardLastMonthPointsLabel || 'Total Poin Bulan Lalu';
             activeLeaderboardPeriod = 'week';
             renderLeaderboardForPeriod();
             leaderboardSection.classList.add('hidden');
-            showLeaderboardBtn.innerText = '🏆 Leaderboard';
+            showLeaderboardBtn.innerText = '🏆 Leaderboard Bulan Ini';
             infoModal.classList.remove('hidden');
         }
 
@@ -812,11 +902,22 @@
 
         // Tombol untuk membuka/menyembunyikan rekor semua peserta.
         showLeaderboardBtn.addEventListener('click', function () {
-            const isHidden = leaderboardSection.classList.contains('hidden');
-            leaderboardSection.classList.toggle('hidden');
-            showLeaderboardBtn.innerText = isHidden
-                ? "Sembunyikan Leaderboard"
-                : "🏆 Leaderboard";
+            leaderboardSection.classList.remove('hidden');
+            activeLeaderboardPeriod = 'month';
+            leaderboardLastMonthTabs.classList.add('hidden');
+            leaderboardCurrentTabs.classList.remove('hidden');
+            renderLeaderboardForPeriod();
+            showLeaderboardBtn.innerText = "🏆 Leaderboard Bulan Ini";
+        });
+
+        // Buka leaderboard bulan lalu dari tombol khusus pada halaman rekor.
+        showLastMonthLeaderboardBtn.addEventListener('click', function () {
+            leaderboardSection.classList.remove('hidden');
+            activeLeaderboardPeriod = 'lastMonth';
+            leaderboardCurrentTabs.classList.add('hidden');
+            leaderboardLastMonthTabs.classList.remove('hidden');
+            renderLeaderboardForPeriod();
+            showLeaderboardBtn.innerText = "🏆 Leaderboard Bulan Ini";
         });
 
         // Pilihan periode leaderboard.
@@ -845,47 +946,71 @@
             renderLeaderboardForPeriod();
         });
 
+
+        leaderboardLastMonthTotalBtn.addEventListener('click', () => { activeLeaderboardPeriod = 'lastMonth'; renderLeaderboardForPeriod(); });
+        leaderboardLastMonthConsistencyBtn.addEventListener('click', () => { activeLeaderboardPeriod = 'lastMonthConsistency'; renderLeaderboardForPeriod(); });
+        leaderboardLastMonthPointsBtn.addEventListener('click', () => { activeLeaderboardPeriod = 'lastMonthPoints'; renderLeaderboardForPeriod(); });
+
         function renderLeaderboardForPeriod() {
             const isWeek = activeLeaderboardPeriod === 'week';
             const isLastWeek = activeLeaderboardPeriod === 'lastWeek';
+            const isLastMonth = activeLeaderboardPeriod === 'lastMonth';
+            const isLastMonthConsistency = activeLeaderboardPeriod === 'lastMonthConsistency';
+            const isLastMonthPoints = activeLeaderboardPeriod === 'lastMonthPoints';
             const isConsistency = activeLeaderboardPeriod === 'consistency';
             const isPoints = activeLeaderboardPeriod === 'points';
             const records = isWeek
                 ? leaderboardData.week
                 : (isLastWeek ? leaderboardData.lastWeek
+                : (isLastMonth ? leaderboardData.lastMonth
+                : (isLastMonthConsistency ? leaderboardData.lastMonthConsistency
+                : (isLastMonthPoints ? leaderboardData.lastMonthPoints
                 : (isConsistency ? leaderboardData.consistency
-                : (isPoints ? leaderboardData.points : leaderboardData.month)));
+                : (isPoints ? leaderboardData.points : leaderboardData.month))))));
             const label = isWeek
                 ? leaderboardLabels.week
                 : (isLastWeek ? leaderboardLabels.lastWeek
+                : (isLastMonth ? leaderboardLabels.lastMonth
+                : (isLastMonthConsistency ? leaderboardLabels.lastMonthConsistency
+                : (isLastMonthPoints ? leaderboardLabels.lastMonthPoints
                 : (isConsistency ? leaderboardLabels.consistency
-                : (isPoints ? leaderboardLabels.points : leaderboardLabels.month)));
+                : (isPoints ? leaderboardLabels.points : leaderboardLabels.month))))));
 
             leaderboardPeriod.innerText = label;
-            leaderboardColumnLabel.innerText = isConsistency
+            const consistencyView = isConsistency || isLastMonthConsistency;
+            const pointsView = isPoints || isLastMonthPoints;
+            leaderboardColumnLabel.innerText = consistencyView
                 ? 'Hari Aktif / Total Squat'
-                : (isPoints ? 'Total Poin' : (isWeek ? 'Squat Minggu Ini'
+                : (pointsView ? 'Total Poin' : (isWeek ? 'Squat Minggu Ini'
                 : (isLastWeek ? 'Squat Minggu Lalu' : 'Squat Bulan Ini')));
 
             const activeClass = 'py-2.5 px-1 rounded-lg text-xs font-semibold whitespace-nowrap bg-blue-700 text-white border border-blue-500';
             const inactiveClass = 'py-2.5 px-1 rounded-lg text-xs font-semibold whitespace-nowrap bg-slate-700 text-slate-200 border border-slate-600';
 
+            leaderboardLastMonthTotalBtn.className = isLastMonth ? activeClass : inactiveClass;
+            leaderboardLastMonthConsistencyBtn.className = isLastMonthConsistency ? activeClass : inactiveClass;
+            leaderboardLastMonthPointsBtn.className = isLastMonthPoints ? activeClass : inactiveClass;
             leaderboardWeekBtn.className = isWeek ? activeClass : inactiveClass;
             leaderboardLastWeekBtn.className = isLastWeek ? activeClass : inactiveClass;
-            leaderboardMonthBtn.className = (!isWeek && !isLastWeek && !isConsistency && !isPoints) ? activeClass : inactiveClass;
+            leaderboardMonthBtn.className = activeLeaderboardPeriod === 'month' ? activeClass : inactiveClass;
             leaderboardConsistencyBtn.className = isConsistency ? activeClass : inactiveClass;
             leaderboardPointsBtn.className = isPoints ? activeClass : inactiveClass;
 
-            const description = isConsistency ? 'bulan berjalan; diurutkan berdasarkan hari aktif, lalu total squat'
-                : (isPoints ? 'akumulasi poin dari minggu-minggu yang sudah selesai pada bulan berjalan'
-                : (isWeek ? 'minggu ini' : (isLastWeek ? 'minggu lalu' : 'bulan berjalan')));
-            renderLeaderboard(records, currentUserName, label, description, isConsistency, isLastWeek, isPoints);
+            let description = 'bulan berjalan';
+            if (isLastMonthConsistency) description = 'diurutkan berdasarkan hari aktif, lalu total squat';
+            else if (isLastMonthPoints) description = 'akumulasi poin dari periode mingguan yang selesai pada bulan tersebut';
+            else if (isConsistency) description = 'bulan berjalan; diurutkan berdasarkan hari aktif, lalu total squat';
+            else if (isPoints) description = 'akumulasi poin dari minggu-minggu yang sudah selesai pada bulan berjalan';
+            else if (isWeek) description = 'minggu ini';
+            else if (isLastWeek) description = 'minggu lalu';
+            else if (isLastMonth) description = 'akumulasi squat pada bulan tersebut';
+            renderLeaderboard(records, currentUserName, label, description, consistencyView, isLastWeek, pointsView, isLastMonth || isLastMonthConsistency || isLastMonthPoints);
         }
 
         // ==========================================
         // MENAMPILKAN LEADERBOARD SESUAI PERIODE
         // ==========================================
-        function renderLeaderboard(records, activeName, periodLabel, periodDescription, isConsistency = false, isLastWeek = false, isPoints = false) {
+        function renderLeaderboard(records, activeName, periodLabel, periodDescription, isConsistency = false, isLastWeek = false, isPoints = false, isLastMonth = false) {
             // Minggu Lalu dan Akumulasi Poin menampilkan kolom poin.
             leaderboardPointsHeading.classList.toggle('hidden', !(isLastWeek || isPoints));
             leaderboardPointsHeading.innerText = isPoints ? 'Total Poin' : 'Poin';
@@ -1117,8 +1242,13 @@
                         statusElement.className =
                             "text-xs font-bold text-blue-400";
 
+                        // Catat waktu mulai hanya pada transisi 0 ke 1 repetisi.
+                        if (squatCount === 0) {
+                            sessionStartTime = new Date();
+                        }
                         squatCount++;
                         counterElement.innerText = squatCount;
+                        updateLiveMetrics();
 
                     } else if (angle >= 95 && angle <= 150) {
                         if (stage === "down") {
@@ -1277,6 +1407,7 @@
             // MODE TRIAL: selesai hanya menampilkan hasil, tanpa POST ke Apps Script.
             if (sessionMode === 'trial') {
                 const trialReps = squatCount;
+                stopLiveMetrics();
                 stopPoseAndCamera();
                 appSection.classList.add('hidden');
                 finishCount.innerText = trialReps.toLocaleString('id-ID');
@@ -1298,7 +1429,13 @@
             const repsToSave = squatCount;
             
             const endTime = new Date();
-            const startTime = sessionStartTime || endTime;
+            // Jangan gunakan waktu mulai sesi/klik Lanjut Squat sebagai fallback.
+            // Jika reps > 0, waktu mulai semestinya sudah dicatat pada repetisi pertama.
+            if (!(sessionStartTime instanceof Date) || isNaN(sessionStartTime.getTime())) {
+                alert("Waktu mulai repetisi pertama belum tercatat. Silakan ulangi sesi squat.");
+                return;
+            }
+            const startTime = sessionStartTime;
 
             saveButton.innerText = "Menyimpan...";
             saveButton.disabled = true;
@@ -1326,6 +1463,8 @@
 
                 squatCount = 0;
                 stage = null;
+                sessionStartTime = null;
+                stopLiveMetrics();
                 counterElement.innerText = "0";
                 saveButton.innerText = "Simpan Squat";
                 saveButton.disabled = false;
